@@ -1,0 +1,97 @@
+# Get started (/docs)
+
+Trapezium is an open-source sandbox library for Python and Node. It runs code an AI agent writes in a
+locked-down process on your own machine. The agent gets its own files, a shell, Python and
+JavaScript.
+
+## Install [#install]
+
+```sh
+pip install trapezium-sandbox    # Python 3.10 or later
+npm install trapezium-sandbox    # Node 20 or later
+```
+
+In Python the package is called `trapezium-sandbox` and the import is `trapezium`.
+
+<Callout title="Platforms">
+Trapezium runs on Linux and on Macs with Apple silicon. Windows and Intel Macs aren't supported. On macOS, an app that already runs in a
+sandbox gets an `isolation_unavailable` error, because macOS allows only one sandbox per process.
+</Callout>
+
+## Run some code [#run-some-code]
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+from trapezium import Sandbox
+
+with Sandbox() as sb:
+    sb.fs.write("sales.csv", "region,units\nnorth,12\nsouth,5\nnorth,3\n")
+    result = sb.run_python("print(open('sales.csv').read())")
+    print(result.stdout)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+import { Sandbox } from "trapezium-sandbox";
+
+const sb = await Sandbox.create();
+await sb.fs.write("sales.csv", "region,units\nnorth,12\nsouth,5\nnorth,3\n");
+const result = await sb.runPython("print(open('sales.csv').read())");
+console.log(result.stdout);
+await sb.close();
+```
+</Tab>
+</Tabs>
+
+Use `run_js` and `run_ts` (`runJs` and `runTs`) for JavaScript and TypeScript.
+
+## Give it to an agent [#give-it-to-an-agent]
+
+Pass your agent one function as a tool. It works with any framework that supports tools:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+from trapezium import Sandbox
+
+sb = Sandbox()
+
+def bash(script: str) -> str:
+    """Run a bash script in the sandbox."""
+    result = sb.shell(script)
+    return result.stdout + result.stderr
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+import { Sandbox } from "trapezium-sandbox";
+
+const sb = await Sandbox.create();
+
+async function bash(script: string) {
+  const result = await sb.shell(script);
+  return result.stdout + result.stderr;
+}
+```
+</Tab>
+</Tabs>
+
+Keep one sandbox for each conversation, so files and installed packages carry over between calls.
+
+## Handle errors [#handle-errors]
+
+An error in the sandboxed code isn't an exception in yours. The run returns a nonzero `exit_code`
+(`exitCode` in TypeScript) with the message on `stderr`, so the agent can read it and try again.
+
+Problems with the sandbox itself raise `SandboxError`, which has a stable `code`: for example
+`timeout` when a run takes too long.
+
+## Next [#next]
+
+- [Files and shell](/docs/files-and-shell): move files in and out, and run bash scripts
+- [Packages](/docs/packages): install from PyPI and npm
+- [Network access](/docs/network): allow the hosts your agent needs
+- [Security](/docs/security): what the sandbox protects, and how

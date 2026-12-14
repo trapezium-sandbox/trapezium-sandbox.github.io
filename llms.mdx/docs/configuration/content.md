@@ -1,0 +1,50 @@
+# Configuration (/docs/configuration)
+
+Pass options when you create a sandbox. They have the same names in Python and TypeScript, and an
+unknown name is an error.
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb = Sandbox(
+    limits={"timeout_s": 120, "memory_mb": 2048},
+    env={"REPORT_MONTH": "2026-01"},
+)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+const sb = await Sandbox.create({
+  limits: { timeout_s: 120, memory_mb: 2048 },
+  env: { REPORT_MONTH: "2026-01" },
+});
+```
+</Tab>
+</Tabs>
+
+| Option | Default | What it does |
+|---|---|---|
+| `limits.timeout_s` | `60` | Seconds a run may take |
+| `limits.memory_mb` | `1024` | Memory for the sandbox process, in MiB. Files count separately |
+| `limits.output_bytes` | 1 MiB | Output kept for each stream. The rest is cut, with a marker |
+| `fs.max_bytes` | 1 GiB | Total size of the sandbox's files, which are held in memory |
+| `network.mode` | `"off"` | `"allowlist"` allows the hosts in `network.allow`. `"on"` allows any public host |
+| `network.allow` | `[]` | Hosts as `host:port` |
+| `packages.install` | `true` | Whether packages can be installed |
+| `runtimes.python.preload` | `[]` | Python packages to install when the sandbox is created, such as `["numpy"]`. They install even when `packages.install` is `false` |
+| `packages.registries` | npm, PyPI, Pyodide | Where packages come from |
+| `env` | `{}` | Extra environment variables for the code |
+| `isolation.minimum` | `"locked"` | The weakest isolation to accept. `"process"` runs without the operating system lock |
+
+## Presets [#presets]
+
+A preset sets several options at once, for example `preset="strict"` in Python or `preset: "strict"` in
+TypeScript. Your own options win.
+
+| Preset | What it sets |
+|---|---|
+| `offline` | No package installs |
+| `strict` | No package installs, 256 MiB of memory, 15 seconds per run |
+| `datascience` | Python ready with numpy, pandas and matplotlib, 2 GiB of memory. Creating the first sandbox takes longer, because it downloads them |
+| `dev_agent` | Network access to GitHub, npm and PyPI, 5 minutes per run, 4 GiB of files |

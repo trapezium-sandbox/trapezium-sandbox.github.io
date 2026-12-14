@@ -1,0 +1,468 @@
+# Trapezium
+
+> Trapezium is an open-source sandbox library for Python and Node. It runs code written by AI agents in a locked-down process on your own machine, with no VMs, containers or hosted services.
+
+- Install: `pip install trapezium-sandbox` or `npm install trapezium-sandbox`
+- Import: `from trapezium import Sandbox` in Python, `import { Sandbox } from "trapezium-sandbox"` in Node
+- Licence: Apache 2.0
+- Source: https://github.com/trapezium-sandbox/trapezium
+- Created by: Sarthak Bharadwaj (https://github.com/Sarthakbh321)
+
+## Give an agent a shell tool (Python)
+
+```python
+from trapezium import Sandbox
+
+sb = Sandbox()
+
+def bash(script: str) -> str:
+    """Run a bash script in the sandbox."""
+    result = sb.shell(script)
+    return result.stdout + result.stderr
+```
+
+## Questions and answers
+
+### What is Trapezium?
+
+Trapezium is an open-source library that runs AI-generated code in a sandbox on your own machine. It works from Python and Node.
+
+### Do I need Docker or a virtual machine?
+
+No. Trapezium is a package you import, and it needs no root access.
+
+### How is it different from E2B, Modal or Daytona?
+
+They usually run your agent’s code on their servers. Trapezium runs it on yours, for free, but can’t use GPUs or run every Linux program.
+
+### Which packages work?
+
+Most pure Python and JavaScript packages, plus numpy, pandas, scikit-learn and matplotlib. PyTorch and npm packages with native binaries don’t.
+
+### Can the code use the internet?
+
+Only the hosts you allow. Network access is off by default.
+
+### Which operating systems are supported?
+
+Linux, on x64 and arm64, and macOS on Apple silicon. Windows and Intel Macs aren’t supported.
+
+# Get started (/docs)
+
+Trapezium is an open-source sandbox library for Python and Node. It runs code an AI agent writes in a
+locked-down process on your own machine. The agent gets its own files, a shell, Python and
+JavaScript.
+
+## Install [#install]
+
+```sh
+pip install trapezium-sandbox    # Python 3.10 or later
+npm install trapezium-sandbox    # Node 20 or later
+```
+
+In Python the package is called `trapezium-sandbox` and the import is `trapezium`.
+
+<Callout title="Platforms">
+Trapezium runs on Linux and on Macs with Apple silicon. Windows and Intel Macs aren't supported. On macOS, an app that already runs in a
+sandbox gets an `isolation_unavailable` error, because macOS allows only one sandbox per process.
+</Callout>
+
+## Run some code [#run-some-code]
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+from trapezium import Sandbox
+
+with Sandbox() as sb:
+    sb.fs.write("sales.csv", "region,units\nnorth,12\nsouth,5\nnorth,3\n")
+    result = sb.run_python("print(open('sales.csv').read())")
+    print(result.stdout)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+import { Sandbox } from "trapezium-sandbox";
+
+const sb = await Sandbox.create();
+await sb.fs.write("sales.csv", "region,units\nnorth,12\nsouth,5\nnorth,3\n");
+const result = await sb.runPython("print(open('sales.csv').read())");
+console.log(result.stdout);
+await sb.close();
+```
+</Tab>
+</Tabs>
+
+Use `run_js` and `run_ts` (`runJs` and `runTs`) for JavaScript and TypeScript.
+
+## Give it to an agent [#give-it-to-an-agent]
+
+Pass your agent one function as a tool. It works with any framework that supports tools:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+from trapezium import Sandbox
+
+sb = Sandbox()
+
+def bash(script: str) -> str:
+    """Run a bash script in the sandbox."""
+    result = sb.shell(script)
+    return result.stdout + result.stderr
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+import { Sandbox } from "trapezium-sandbox";
+
+const sb = await Sandbox.create();
+
+async function bash(script: string) {
+  const result = await sb.shell(script);
+  return result.stdout + result.stderr;
+}
+```
+</Tab>
+</Tabs>
+
+Keep one sandbox for each conversation, so files and installed packages carry over between calls.
+
+## Handle errors [#handle-errors]
+
+An error in the sandboxed code isn't an exception in yours. The run returns a nonzero `exit_code`
+(`exitCode` in TypeScript) with the message on `stderr`, so the agent can read it and try again.
+
+Problems with the sandbox itself raise `SandboxError`, which has a stable `code`: for example
+`timeout` when a run takes too long.
+
+## Next [#next]
+
+- [Files and shell](/docs/files-and-shell): move files in and out, and run bash scripts
+- [Packages](/docs/packages): install from PyPI and npm
+- [Network access](/docs/network): allow the hosts your agent needs
+- [Security](/docs/security): what the sandbox protects, and how
+
+# Files and shell (/docs/files-and-shell)
+
+Every sandbox has its own filesystem, held in memory. The shell, Python and JavaScript all see the same
+files, and the files stay until you close the sandbox. Your own disk isn't visible.
+
+## Move files in and out [#move-files-in-and-out]
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.fs.write("data/input.csv", "a,b\n1,2\n")   # text or bytes; creates missing directories
+text = sb.fs.read_text("data/input.csv")
+raw = sb.fs.read("data/input.csv")             # bytes
+
+for entry in sb.fs.list("data"):
+    print(entry.name, entry.kind, entry.size)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.fs.write("data/input.csv", "a,b\n1,2\n"); // text or bytes; creates missing directories
+const text = await sb.fs.readText("data/input.csv");
+const raw = await sb.fs.read("data/input.csv"); // bytes
+
+for (const entry of await sb.fs.list("data")) {
+  console.log(entry.name, entry.kind, entry.size);
+}
+```
+</Tab>
+</Tabs>
+
+Paths are relative to `/workspace`, the working directory. There are also `stat`, `exists`, `mkdir`,
+`remove` and `rename`.
+
+## Run bash scripts [#run-bash-scripts]
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.shell("grep -rn TODO src | wc -l")
+sb.shell("cut -d, -f1 data/input.csv | sort | uniq -c")
+sb.shell("python report.py --format csv < data/input.csv > out.csv")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.shell("grep -rn TODO src | wc -l");
+await sb.shell("cut -d, -f1 data/input.csv | sort | uniq -c");
+await sb.shell("python report.py --format csv < data/input.csv > out.csv");
+```
+</Tab>
+</Tabs>
+
+Pipes, redirects and heredocs work, along with `grep`, `sed`, `awk`, `jq`, `find` and about 150 other
+commands. `python` and `node` run in the sandbox's own runtimes. The current directory, variables and
+functions carry over to the next call.
+
+## Start other programs from code [#start-other-programs-from-code]
+
+`subprocess` in Python and `child_process` in JavaScript run commands in the sandbox's shell:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.run_python("import subprocess; print(subprocess.check_output(['ls'], text=True))")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.runJs(`
+  import { execSync } from "node:child_process";
+  console.log(execSync("ls").toString());
+`);
+```
+</Tab>
+</Tabs>
+
+Programs built for your machine can't run, and the code can't start processes on the host.
+
+# Install packages (/docs/packages)
+
+Install packages from your own code, or let the agent do it from a script. Both use the same installer:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.install(pypi=["pandas"], npm=["zod"])
+sb.shell("pip install -r requirements.txt && npm install")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.install({ pypi: ["pandas"], npm: ["zod"] });
+await sb.shell("pip install -r requirements.txt && npm install");
+```
+</Tab>
+</Tabs>
+
+## Which packages work [#which-packages-work]
+
+| Kind of package | Works? |
+|---|---|
+| Written only in Python | Usually |
+| Compiled Python packages that [Pyodide](https://pyodide.org) builds: numpy, pandas, scipy, scikit-learn, matplotlib, Pillow, duckdb | Yes |
+| Other compiled Python packages: PyTorch, TensorFlow | No |
+| npm packages written in JavaScript | Usually |
+| npm packages that need a native program: sharp, esbuild | No |
+
+If a Python package has no version that works, the install fails with the code `no_compatible_wheel`.
+
+## Is it safe? [#is-it-safe]
+
+Trapezium downloads packages itself and checks every file against the hash its registry published.
+Install scripts such as `postinstall` and `setup.py` never run. The sandboxed code chooses package
+names only.
+
+To turn installs off, set `packages.install` to `false`. To use your own registry, set
+`packages.registries`. See [Configuration](/docs/configuration).
+
+# Network access (/docs/network)
+
+Sandboxed code has no network access unless you allow it.
+
+## Allow a host [#allow-a-host]
+
+List each host as `host:port`. Use `*.example.com:443` for subdomains.
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb = Sandbox(network={"mode": "allowlist", "allow": ["api.github.com:443"]})
+sb.shell("curl -s https://api.github.com/zen")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+const sb = await Sandbox.create({
+  network: { mode: "allowlist", allow: ["api.github.com:443"] },
+});
+await sb.shell("curl -s https://api.github.com/zen");
+```
+</Tab>
+</Tabs>
+
+`fetch`, `node:http`, Python's `requests` and `curl` all work for those hosts. Anything else fails with
+`network_denied`. Set the mode to `"on"` to allow any public host.
+
+## What stays blocked [#what-stays-blocked]
+
+Trapezium makes each request for the code. It looks up the address itself and refuses private,
+loopback and cloud metadata addresses, even when a name on your list points to one. It checks every
+redirect the same way.
+
+Raw sockets, WebSockets and servers aren't available.
+
+## Use an API without sharing the key [#use-an-api-without-sharing-the-key]
+
+A network handler answers requests in place of the network. Use it to add credentials the code never
+sees, or for tests:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+from trapezium import HttpRequest, HttpResponse, Sandbox
+
+def handler(request: HttpRequest) -> HttpResponse:
+    return HttpResponse(body='{"ok": true}')
+
+sb = Sandbox(
+    network={"mode": "allowlist", "allow": ["api.example.com:443"]},
+    network_handler=handler,
+)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+import { type HttpRequest, type HttpResponse, Sandbox } from "trapezium-sandbox";
+
+function handler(request: HttpRequest): HttpResponse {
+  return { body: '{"ok": true}' };
+}
+
+const sb = await Sandbox.create({
+  network: { mode: "allowlist", allow: ["api.example.com:443"] },
+  networkHandler: handler,
+});
+```
+</Tab>
+</Tabs>
+
+The handler gets only the requests your list allows.
+
+# Security (/docs/security)
+
+Trapezium assumes the code in the sandbox is hostile. By default that code can't read your files or
+environment variables, has no network access, and can't start programs on your machine.
+
+## How the isolation works [#how-the-isolation-works]
+
+1. **A separate process.** The code never runs inside your app. Its process starts with none of your
+   environment variables.
+2. **Checked requests.** To read a file or call an API, the code has to ask. Trapezium allows only what
+   your settings permit.
+3. **An operating system lock.** The kernel stops the process from opening files or sockets and
+   starting programs, even if an attacker takes it over. This uses seccomp on Linux, with Landlock where
+   available, and Seatbelt on macOS.
+
+JavaScript runs in V8, the engine in Chrome. Python runs in Pyodide, a WebAssembly build of CPython,
+inside the same engine.
+
+## Limits [#limits]
+
+Every run has limits on time, memory and output, and each sandbox has a storage limit. See
+[Configuration](/docs/configuration) for the defaults.
+
+## What it doesn't protect against [#what-it-doesnt-protect-against]
+
+- **Anything you pass in.** Files, `env` values and network handler answers are visible to the code.
+  Never put secrets there.
+- **Kernel bugs.** Trapezium isn't a virtual machine. An attacker who breaks both the JavaScript engine
+  and the operating system's kernel reaches your machine.
+
+Trapezium hasn't had an external security audit yet.
+
+## When to use a virtual machine [#when-to-use-a-virtual-machine]
+
+| Your situation | Use |
+|---|---|
+| Your own app runs its own agent's code | Trapezium |
+| Several customers share a machine | One app process per customer, each in its own container |
+| Hostile code from many customers | Trapezium inside gVisor or a microVM for each customer |
+
+## Report a vulnerability [#report-a-vulnerability]
+
+Please report problems privately through
+[GitHub Security Advisories](https://github.com/trapezium-sandbox/trapezium/security/advisories/new).
+
+# Configuration (/docs/configuration)
+
+Pass options when you create a sandbox. They have the same names in Python and TypeScript, and an
+unknown name is an error.
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb = Sandbox(
+    limits={"timeout_s": 120, "memory_mb": 2048},
+    env={"REPORT_MONTH": "2026-01"},
+)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+const sb = await Sandbox.create({
+  limits: { timeout_s: 120, memory_mb: 2048 },
+  env: { REPORT_MONTH: "2026-01" },
+});
+```
+</Tab>
+</Tabs>
+
+| Option | Default | What it does |
+|---|---|---|
+| `limits.timeout_s` | `60` | Seconds a run may take |
+| `limits.memory_mb` | `1024` | Memory for the sandbox process, in MiB. Files count separately |
+| `limits.output_bytes` | 1 MiB | Output kept for each stream. The rest is cut, with a marker |
+| `fs.max_bytes` | 1 GiB | Total size of the sandbox's files, which are held in memory |
+| `network.mode` | `"off"` | `"allowlist"` allows the hosts in `network.allow`. `"on"` allows any public host |
+| `network.allow` | `[]` | Hosts as `host:port` |
+| `packages.install` | `true` | Whether packages can be installed |
+| `runtimes.python.preload` | `[]` | Python packages to install when the sandbox is created, such as `["numpy"]`. They install even when `packages.install` is `false` |
+| `packages.registries` | npm, PyPI, Pyodide | Where packages come from |
+| `env` | `{}` | Extra environment variables for the code |
+| `isolation.minimum` | `"locked"` | The weakest isolation to accept. `"process"` runs without the operating system lock |
+
+## Presets [#presets]
+
+A preset sets several options at once, for example `preset="strict"` in Python or `preset: "strict"` in
+TypeScript. Your own options win.
+
+| Preset | What it sets |
+|---|---|
+| `offline` | No package installs |
+| `strict` | No package installs, 256 MiB of memory, 15 seconds per run |
+| `datascience` | Python ready with numpy, pandas and matplotlib, 2 GiB of memory. Creating the first sandbox takes longer, because it downloads them |
+| `dev_agent` | Network access to GitHub, npm and PyPI, 5 minutes per run, 4 GiB of files |
+
+# What works and what doesn't (/docs/limits)
+
+## Works today [#works-today]
+
+| Task | Packages |
+|---|---|
+| Analyse data | pandas, numpy, scikit-learn, duckdb, matplotlib |
+| Create PDFs, Word files, spreadsheets and slides | reportlab, python-docx, openpyxl, python-pptx, docx |
+| Read PDFs and spreadsheets, resize images, unpack zip files | pypdf, openpyxl, pillow, jszip |
+| Write and test code | pytest, black, TypeScript 6, zod |
+| Call APIs and read web pages | requests, beautifulsoup4, cheerio |
+| Run shell scripts | grep, sed, awk, jq, find, curl |
+
+## Not supported yet [#not-supported-yet]
+
+- `git`, the `sqlite3` command, and commands that Python packages install
+- vitest, and TypeScript 7's `tsc`
+- Reading Parquet files with polars
+- Saving a sandbox and restoring it later
+- Mounting a directory from your machine
+
+## Use Docker or a virtual machine instead [#use-docker-or-a-virtual-machine-instead]
+
+- PyTorch, TensorFlow and GPU work
+- Native programs: compilers, `apt`, LibreOffice, headless browsers
+- Servers that listen on a port
+- Python threads and `multiprocessing`

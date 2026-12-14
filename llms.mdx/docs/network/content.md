@@ -1,0 +1,74 @@
+# Network access (/docs/network)
+
+Sandboxed code has no network access unless you allow it.
+
+## Allow a host [#allow-a-host]
+
+List each host as `host:port`. Use `*.example.com:443` for subdomains.
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb = Sandbox(network={"mode": "allowlist", "allow": ["api.github.com:443"]})
+sb.shell("curl -s https://api.github.com/zen")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+const sb = await Sandbox.create({
+  network: { mode: "allowlist", allow: ["api.github.com:443"] },
+});
+await sb.shell("curl -s https://api.github.com/zen");
+```
+</Tab>
+</Tabs>
+
+`fetch`, `node:http`, Python's `requests` and `curl` all work for those hosts. Anything else fails with
+`network_denied`. Set the mode to `"on"` to allow any public host.
+
+## What stays blocked [#what-stays-blocked]
+
+Trapezium makes each request for the code. It looks up the address itself and refuses private,
+loopback and cloud metadata addresses, even when a name on your list points to one. It checks every
+redirect the same way.
+
+Raw sockets, WebSockets and servers aren't available.
+
+## Use an API without sharing the key [#use-an-api-without-sharing-the-key]
+
+A network handler answers requests in place of the network. Use it to add credentials the code never
+sees, or for tests:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+from trapezium import HttpRequest, HttpResponse, Sandbox
+
+def handler(request: HttpRequest) -> HttpResponse:
+    return HttpResponse(body='{"ok": true}')
+
+sb = Sandbox(
+    network={"mode": "allowlist", "allow": ["api.example.com:443"]},
+    network_handler=handler,
+)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+import { type HttpRequest, type HttpResponse, Sandbox } from "trapezium-sandbox";
+
+function handler(request: HttpRequest): HttpResponse {
+  return { body: '{"ok": true}' };
+}
+
+const sb = await Sandbox.create({
+  network: { mode: "allowlist", allow: ["api.example.com:443"] },
+  networkHandler: handler,
+});
+```
+</Tab>
+</Tabs>
+
+The handler gets only the requests your list allows.

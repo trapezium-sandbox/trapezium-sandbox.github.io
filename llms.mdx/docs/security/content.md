@@ -1,0 +1,44 @@
+# Security (/docs/security)
+
+Trapezium assumes the code in the sandbox is hostile. By default that code can't read your files or
+environment variables, has no network access, and can't start programs on your machine.
+
+## How the isolation works [#how-the-isolation-works]
+
+1. **A separate process.** The code never runs inside your app. Its process starts with none of your
+   environment variables.
+2. **Checked requests.** To read a file or call an API, the code has to ask. Trapezium allows only what
+   your settings permit.
+3. **An operating system lock.** The kernel stops the process from opening files or sockets and
+   starting programs, even if an attacker takes it over. This uses seccomp on Linux, with Landlock where
+   available, and Seatbelt on macOS.
+
+JavaScript runs in V8, the engine in Chrome. Python runs in Pyodide, a WebAssembly build of CPython,
+inside the same engine.
+
+## Limits [#limits]
+
+Every run has limits on time, memory and output, and each sandbox has a storage limit. See
+[Configuration](/docs/configuration) for the defaults.
+
+## What it doesn't protect against [#what-it-doesnt-protect-against]
+
+- **Anything you pass in.** Files, `env` values and network handler answers are visible to the code.
+  Never put secrets there.
+- **Kernel bugs.** Trapezium isn't a virtual machine. An attacker who breaks both the JavaScript engine
+  and the operating system's kernel reaches your machine.
+
+Trapezium hasn't had an external security audit yet.
+
+## When to use a virtual machine [#when-to-use-a-virtual-machine]
+
+| Your situation | Use |
+|---|---|
+| Your own app runs its own agent's code | Trapezium |
+| Several customers share a machine | One app process per customer, each in its own container |
+| Hostile code from many customers | Trapezium inside gVisor or a microVM for each customer |
+
+## Report a vulnerability [#report-a-vulnerability]
+
+Please report problems privately through
+[GitHub Security Advisories](https://github.com/trapezium-sandbox/trapezium/security/advisories/new).

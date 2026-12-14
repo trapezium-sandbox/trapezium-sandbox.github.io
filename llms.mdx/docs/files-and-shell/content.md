@@ -1,0 +1,81 @@
+# Files and shell (/docs/files-and-shell)
+
+Every sandbox has its own filesystem, held in memory. The shell, Python and JavaScript all see the same
+files, and the files stay until you close the sandbox. Your own disk isn't visible.
+
+## Move files in and out [#move-files-in-and-out]
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.fs.write("data/input.csv", "a,b\n1,2\n")   # text or bytes; creates missing directories
+text = sb.fs.read_text("data/input.csv")
+raw = sb.fs.read("data/input.csv")             # bytes
+
+for entry in sb.fs.list("data"):
+    print(entry.name, entry.kind, entry.size)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.fs.write("data/input.csv", "a,b\n1,2\n"); // text or bytes; creates missing directories
+const text = await sb.fs.readText("data/input.csv");
+const raw = await sb.fs.read("data/input.csv"); // bytes
+
+for (const entry of await sb.fs.list("data")) {
+  console.log(entry.name, entry.kind, entry.size);
+}
+```
+</Tab>
+</Tabs>
+
+Paths are relative to `/workspace`, the working directory. There are also `stat`, `exists`, `mkdir`,
+`remove` and `rename`.
+
+## Run bash scripts [#run-bash-scripts]
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.shell("grep -rn TODO src | wc -l")
+sb.shell("cut -d, -f1 data/input.csv | sort | uniq -c")
+sb.shell("python report.py --format csv < data/input.csv > out.csv")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.shell("grep -rn TODO src | wc -l");
+await sb.shell("cut -d, -f1 data/input.csv | sort | uniq -c");
+await sb.shell("python report.py --format csv < data/input.csv > out.csv");
+```
+</Tab>
+</Tabs>
+
+Pipes, redirects and heredocs work, along with `grep`, `sed`, `awk`, `jq`, `find` and about 150 other
+commands. `python` and `node` run in the sandbox's own runtimes. The current directory, variables and
+functions carry over to the next call.
+
+## Start other programs from code [#start-other-programs-from-code]
+
+`subprocess` in Python and `child_process` in JavaScript run commands in the sandbox's shell:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+sb.run_python("import subprocess; print(subprocess.check_output(['ls'], text=True))")
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+await sb.runJs(`
+  import { execSync } from "node:child_process";
+  console.log(execSync("ls").toString());
+`);
+```
+</Tab>
+</Tabs>
+
+Programs built for your machine can't run, and the code can't start processes on the host.

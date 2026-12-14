@@ -1,0 +1,58 @@
+# Trapezium
+
+> Trapezium is an open-source sandbox library for Python and Node. It runs code written by AI agents in a locked-down process on your own machine, with no VMs, containers or hosted services.
+
+- Install: `pip install trapezium-sandbox` or `npm install trapezium-sandbox`
+- Import: `from trapezium import Sandbox` in Python, `import { Sandbox } from "trapezium-sandbox"` in Node
+- Licence: Apache 2.0
+- Source: https://github.com/trapezium-sandbox/trapezium
+- Created by: Sarthak Bharadwaj (https://github.com/Sarthakbh321)
+
+## Give an agent a shell tool (Python)
+
+```python
+from trapezium import Sandbox
+
+sb = Sandbox()
+
+def bash(script: str) -> str:
+    """Run a bash script in the sandbox."""
+    result = sb.shell(script)
+    return result.stdout + result.stderr
+```
+
+## Questions and answers
+
+### What is Trapezium?
+
+Trapezium is an open-source library that runs AI-generated code in a sandbox on your own machine. It works from Python and Node.
+
+### Do I need Docker or a virtual machine?
+
+No. Trapezium is a package you import, and it needs no root access.
+
+### How is it different from E2B, Modal or Daytona?
+
+They usually run your agent’s code on their servers. Trapezium runs it on yours, for free, but can’t use GPUs or run every Linux program.
+
+### Which packages work?
+
+Most pure Python and JavaScript packages, plus numpy, pandas, scikit-learn and matplotlib. PyTorch and npm packages with native binaries don’t.
+
+### Can the code use the internet?
+
+Only the hosts you allow. Network access is off by default.
+
+### Which operating systems are supported?
+
+Linux, on x64 and arm64, and macOS on Apple silicon. Windows and Intel Macs aren’t supported.
+
+## Docs
+
+- [Get started](https://trapezium-sandbox.github.io/llms.mdx/docs/content.md): Install Trapezium and run AI-generated code in a sandbox from Python or Node, with no VM, container or hosted service.
+- [Configuration](https://trapezium-sandbox.github.io/llms.mdx/docs/configuration/content.md): Every common Trapezium sandbox option and its default, covering time, memory and storage limits, network access, packages and presets.
+- [Files and shell](https://trapezium-sandbox.github.io/llms.mdx/docs/files-and-shell/content.md): Read and write files in a Trapezium sandbox, and run bash scripts with pipes, grep, sed, awk and jq over the same files.
+- [What works and what doesn't](https://trapezium-sandbox.github.io/llms.mdx/docs/limits/content.md): Tasks AI agents can do in a Trapezium sandbox, the packages they use, and what needs Docker or a virtual machine instead.
+- [Network access](https://trapezium-sandbox.github.io/llms.mdx/docs/network/content.md): Control which hosts sandboxed code can reach from Trapezium, block private addresses, and answer requests yourself to add credentials.
+- [Install packages](https://trapezium-sandbox.github.io/llms.mdx/docs/packages/content.md): Install PyPI and npm packages in a Trapezium sandbox, including numpy, pandas and matplotlib, and see which kinds of package work.
+- [Security](https://trapezium-sandbox.github.io/llms.mdx/docs/security/content.md): How Trapezium isolates AI-generated code, what it protects by default, and when to use a virtual machine instead.
