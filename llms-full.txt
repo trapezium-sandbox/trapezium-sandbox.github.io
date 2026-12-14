@@ -45,7 +45,7 @@ Only the hosts you allow. Network access is off by default.
 
 ### Which operating systems are supported?
 
-Linux, on x64 and arm64, and macOS on Apple silicon. Windows and Intel Macs aren’t supported.
+Linux, on x64 and arm64, and macOS 26 or later on Apple silicon. Windows and Intel Macs aren’t supported.
 
 # Get started (/docs)
 
@@ -63,8 +63,8 @@ npm install trapezium-sandbox    # Node 20 or later
 In Python the package is called `trapezium-sandbox` and the import is `trapezium`.
 
 <Callout title="Platforms">
-Trapezium runs on Linux and on Macs with Apple silicon. Windows and Intel Macs aren't supported. On macOS, an app that already runs in a
-sandbox gets an `isolation_unavailable` error, because macOS allows only one sandbox per process.
+Trapezium runs on Linux with glibc (x64 and arm64), and on macOS 26 or later on Apple silicon. Windows,
+Intel Macs and Alpine Linux aren't supported. On macOS, an app that already runs in a sandbox gets an `isolation_unavailable` error, because macOS allows only one sandbox per process.
 </Callout>
 
 ## Run some code [#run-some-code]
