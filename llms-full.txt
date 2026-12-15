@@ -49,9 +49,9 @@ Linux, on x64 and arm64, and macOS 26 or later on Apple silicon. Windows and Int
 
 # Get started (/docs)
 
-Trapezium is an open-source sandbox library for Python and Node. It runs code an AI agent writes in a
-locked-down process on your own machine. The agent gets its own files, a shell, Python and
-JavaScript.
+Trapezium is an open-source sandbox library for Python and Node. It gives an AI agent a sandboxed shell
+and filesystem inside your own app, with Python, JavaScript, and pip and npm packages. The agent's code
+runs in a locked-down process, with no Docker, VM or hosted service needed.
 
 ## Install [#install]
 
@@ -75,9 +75,9 @@ Intel Macs and Alpine Linux aren't supported. On macOS, an app that already runs
 from trapezium import Sandbox
 
 with Sandbox() as sb:
-    sb.fs.write("sales.csv", "region,units\nnorth,12\nsouth,5\nnorth,3\n")
-    result = sb.run_python("print(open('sales.csv').read())")
-    print(result.stdout)
+    sb.fs.write("notes.txt", "buy milk\nTODO: call Sam\nTODO: book flights\n")
+    print(sb.shell("grep -c TODO notes.txt").stdout)  # 2
+    print(sb.run_python("print(len(open('notes.txt').readlines()))").stdout)  # 3
 ```
 </Tab>
 
@@ -86,15 +86,16 @@ with Sandbox() as sb:
 import { Sandbox } from "trapezium-sandbox";
 
 const sb = await Sandbox.create();
-await sb.fs.write("sales.csv", "region,units\nnorth,12\nsouth,5\nnorth,3\n");
-const result = await sb.runPython("print(open('sales.csv').read())");
-console.log(result.stdout);
+await sb.fs.write("notes.txt", "buy milk\nTODO: call Sam\nTODO: book flights\n");
+console.log((await sb.shell("grep -c TODO notes.txt")).stdout); // 2
+console.log((await sb.runPython("print(len(open('notes.txt').readlines()))")).stdout); // 3
 await sb.close();
 ```
 </Tab>
 </Tabs>
 
-Use `run_js` and `run_ts` (`runJs` and `runTs`) for JavaScript and TypeScript.
+Use `run_js` and `run_ts` (`runJs` and `runTs`) for JavaScript and TypeScript. In the shell, `pip install`,
+`npm install`, `python` and `node` work too.
 
 ## Give it to an agent [#give-it-to-an-agent]
 
@@ -144,6 +145,7 @@ Problems with the sandbox itself raise `SandboxError`, which has a stable `code`
 - [Packages](/docs/packages): install from PyPI and npm
 - [Network access](/docs/network): allow the hosts your agent needs
 - [Security](/docs/security): what the sandbox protects, and how
+- [Deploy](/docs/deploy): run it in Docker and Kubernetes
 
 # Files and shell (/docs/files-and-shell)
 
@@ -387,6 +389,169 @@ Trapezium hasn't had an external security audit yet.
 
 Please report problems privately through
 [GitHub Security Advisories](https://github.com/trapezium-sandbox/trapezium/security/advisories/new).
+
+# Deploy (/docs/deploy)
+
+Trapezium is a library, so you deploy your app the way you already do. The sandbox locks itself down
+without root, privileged mode, extra capabilities or changes to the container's seccomp profile. It also
+works with the strictest standard settings: a non-root user, a read-only root filesystem and every
+capability dropped.
+
+- [Docker](/docs/deploy/docker): a Dockerfile for Python or Node, and locked-down `docker run` settings
+- [Kubernetes](/docs/deploy/kubernetes): a Deployment that meets the `restricted` Pod Security Standard
+
+## Requirements [#requirements]
+
+Use a Linux image with glibc, such as Debian, Ubuntu or Red Hat, on x64 or arm64, with Python 3.10 or
+later or Node 20 or later. Alpine and other musl images aren't supported.
+
+## Memory [#memory]
+
+Each sandbox has a worker process that can use up to `limits.memory_mb` (1 GiB by default). Its files
+are held in your app's memory, up to `fs.max_bytes` (also 1 GiB by default). Set the container's memory
+limit above what your sandboxes can use together, plus your app. Otherwise, lower those limits. See
+[Configuration](/docs/configuration).
+
+## Network [#network]
+
+Package installs come from your app's process, not from the sandbox. If your cluster limits outgoing
+traffic, allow these hosts on port 443:
+
+| Host | For |
+|---|---|
+| `registry.npmjs.org` | npm packages |
+| `pypi.org`, `files.pythonhosted.org` | Python packages from PyPI |
+| `cdn.jsdelivr.net` | Compiled Python packages that Pyodide builds, such as numpy |
+
+Python itself and the shell are in the package, so they need no network. Set `packages.install` to
+`false` if your agent shouldn't install anything, or point `packages.registries` at your own mirror.
+
+The hosts that sandboxed code may reach are a separate setting. See [Network access](/docs/network).
+
+## Check the lockdown [#check-the-lockdown]
+
+By default, `Sandbox()` fails with `isolation_unavailable` rather than run without the lockdown. To see
+what's in effect, look at `info()`:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```python
+with Sandbox() as sb:
+    print(sb.info()["lockdown"])
+```
+</Tab>
+
+<Tab value="TypeScript">
+```ts
+console.log((await sb.info()).lockdown);
+```
+</Tab>
+</Tabs>
+
+On Linux, `syscall_filter` and `no_new_privs` should be `true`. Landlock is an extra layer that's used when
+the kernel has it, so `landlock: "unsupported"` is fine.
+
+## What's tested [#whats-tested]
+
+- **Docker:** CI runs the escape tests and the agent tasks under Docker's default settings, as a non-root
+  user, on x64 and arm64. The packages are tested in clean containers without a network, from Red Hat 8
+  (glibc 2.28) to current Debian.
+- **Kubernetes:** CI runs the lockdown and escape tests in a pod that meets the `restricted` standard, on
+  x64.
+- **Not tested yet:** serverless platforms such as AWS Lambda, gVisor, and Kubernetes on arm64.
+
+If a sandbox stops with `worker_failed` and a signal such as `SIGSYS`, please
+[open an issue](https://github.com/trapezium-sandbox/trapezium/issues) with the error and your platform.
+
+# Docker (/docs/deploy/docker)
+
+Install the package in your image as usual:
+
+<Tabs groupId="language" persist items={["Python","TypeScript"]}>
+<Tab value="Python">
+```dockerfile
+FROM python:3.14-slim
+WORKDIR /app
+COPY requirements.txt .
+# requirements.txt lists trapezium-sandbox
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER 1000
+CMD ["python", "app.py"]
+```
+</Tab>
+
+<Tab value="TypeScript">
+```dockerfile
+FROM node:24-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY . .
+USER node
+CMD ["node", "app.js"]
+```
+A `package-lock.json` made on a Mac also works on Linux: it lists the package for every platform. The
+package for your system is an optional dependency, so don't use `--omit=optional`.
+</Tab>
+</Tabs>
+
+No `docker run` flags are needed. These locked-down settings work too:
+
+```sh
+docker run --read-only --user 1000:1000 --cap-drop ALL \
+  --security-opt no-new-privileges --memory 3g my-agent
+```
+
+Size `--memory` for your sandboxes, as described in [Memory](/docs/deploy#memory).
+
+# Kubernetes (/docs/deploy/kubernetes)
+
+This Deployment meets the `restricted`
+[Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/), the
+strictest one:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: registry.example.com/agent:1.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+```
+
+The sandbox writes nothing to disk, so it needs no volume.
+
+Size the memory limit for your sandboxes, as described in [Memory](/docs/deploy#memory). If a
+NetworkPolicy limits outgoing traffic, allow the [package registries](/docs/deploy#network).
 
 # Configuration (/docs/configuration)
 

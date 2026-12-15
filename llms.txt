@@ -49,8 +49,11 @@ Linux, on x64 and arm64, and macOS 26 or later on Apple silicon. Windows and Int
 
 ## Docs
 
-- [Get started](https://trapezium-sandbox.github.io/llms.mdx/docs/content.md): Install Trapezium and run AI-generated code in a sandbox from Python or Node, with no VM, container or hosted service.
+- [Get started](https://trapezium-sandbox.github.io/llms.mdx/docs/content.md): Give your AI agent a sandboxed shell and filesystem from Python or Node, with pip and npm packages. No Docker, VM or hosted service needed.
 - [Configuration](https://trapezium-sandbox.github.io/llms.mdx/docs/configuration/content.md): Every common Trapezium sandbox option and its default, covering time, memory and storage limits, network access, packages and presets.
+- [Docker](https://trapezium-sandbox.github.io/llms.mdx/docs/deploy/docker/content.md): A Dockerfile for a Python or Node app that uses Trapezium, and the locked-down docker run settings it works with.
+- [Deploy](https://trapezium-sandbox.github.io/llms.mdx/docs/deploy/content.md): Run Trapezium in Docker and Kubernetes. The sandbox locks itself down without privileged mode, extra capabilities or a custom seccomp profile.
+- [Kubernetes](https://trapezium-sandbox.github.io/llms.mdx/docs/deploy/kubernetes/content.md): A Kubernetes Deployment for an app that uses Trapezium, meeting the restricted Pod Security Standard with no extra privileges.
 - [Files and shell](https://trapezium-sandbox.github.io/llms.mdx/docs/files-and-shell/content.md): Read and write files in a Trapezium sandbox, and run bash scripts with pipes, grep, sed, awk and jq over the same files.
 - [What works and what doesn't](https://trapezium-sandbox.github.io/llms.mdx/docs/limits/content.md): Tasks AI agents can do in a Trapezium sandbox, the packages they use, and what needs Docker or a virtual machine instead.
 - [Network access](https://trapezium-sandbox.github.io/llms.mdx/docs/network/content.md): Control which hosts sandboxed code can reach from Trapezium, block private addresses, and answer requests yourself to add credentials.
