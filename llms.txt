@@ -58,4 +58,5 @@ Linux, on x64 and arm64, and macOS 26 or later on Apple silicon. Windows and Int
 - [What works and what doesn't](https://trapezium-sandbox.github.io/llms.mdx/docs/limits/content.md): Tasks AI agents can do in a Trapezium sandbox, the packages they use, and what needs Docker or a virtual machine instead.
 - [Network access](https://trapezium-sandbox.github.io/llms.mdx/docs/network/content.md): Control which hosts sandboxed code can reach from Trapezium, block private addresses, and answer requests yourself to add credentials.
 - [Install packages](https://trapezium-sandbox.github.io/llms.mdx/docs/packages/content.md): Install PyPI and npm packages in a Trapezium sandbox, including numpy, pandas and matplotlib, and see which kinds of package work.
+- [Performance](https://trapezium-sandbox.github.io/llms.mdx/docs/performance/content.md): How long Trapezium takes to start a sandbox, run code, start Python and import packages, and how much memory a sandbox uses.
 - [Security](https://trapezium-sandbox.github.io/llms.mdx/docs/security/content.md): How Trapezium isolates AI-generated code, what it protects by default, and when to use a virtual machine instead.
